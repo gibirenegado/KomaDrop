@@ -272,9 +272,10 @@ export async function checkLatestFromLinks(
   entries: SeriesEntry[]
 ): Promise<LinkCheckResult[]> {
   if (entries.length === 0) return [];
-  // Native Capacitor webview origin is localhost/capacitor:// without Express API unless configured
+
   if (Capacitor.isNativePlatform()) {
-    return [];
+    const { checkLatestNative } = await import('./nativeLinkChecker');
+    return checkLatestNative(entries);
   }
 
   try {
