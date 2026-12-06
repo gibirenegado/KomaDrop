@@ -1,0 +1,6 @@
+{
+  "name": "KomaDrop",
+  "description": "A cozy dark-mode Manhwa, Manga, and Anime release scheduler, link vault, and chapter/episode drop notifier.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

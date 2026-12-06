@@ -1,0 +1,131 @@
+name: Build KomaDrop Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build & Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Initialize Capacitor Android project
+        run: npx cap add android || true
+
+      - name: Copy native Home Screen Widget template files
+        run: |
+          mkdir -p android/app/src/main/java/com/komadrop/app
+          mkdir -p android/app/src/main/res/layout
+          mkdir -p android/app/src/main/res/xml
+          mkdir -p android/app/src/main/res/drawable
+
+          cp android-widget-template/java/com/komadrop/app/KomaDropWidgetProvider.kt android/app/src/main/java/com/komadrop/app/
+          cp android-widget-template/res/layout/*.xml android/app/src/main/res/layout/
+          cp android-widget-template/res/xml/*.xml android/app/src/main/res/xml/
+          cp android-widget-template/res/drawable/*.xml android/app/src/main/res/drawable/
+
+      - name: Register widget receiver in AndroidManifest.xml
+        run: |
+          python3 - << 'EOF'
+          from pathlib import Path
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest_path.read_text(encoding="utf-8")
+          if "KomaDropWidgetProvider" not in content:
+              widget_xml = '''
+                  <receiver
+                      android:name=".KomaDropWidgetProvider"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                          <action android:name="com.komadrop.app.ACTION_REFRESH_WIDGET" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/widget_info" />
+                  </receiver>
+              '''
+              content = content.replace("</application>", widget_xml + "\n    </application>")
+          if "POST_NOTIFICATIONS" not in content:
+              content = content.replace(
+                  "<application",
+                  '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n\n    <application',
+                  1
+              )
+          manifest_path.write_text(content, encoding="utf-8")
+          EOF
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Build Signed Release APK (if keystore secrets provided)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$(pwd)/app/release.keystore" \
+            -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+          rm -f app/release.keystore
+
+      - name: Rename APKs for release
+        run: |
+          mkdir -p release-apks
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apks/app-debug.apk
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk release-apks/app-release.apk
+          fi
+
+      - name: Upload app-debug.apk as Workflow Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KomaDrop-Android-APK
+          path: release-apks/*.apk
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: KomaDrop v1.0.${{ github.run_number }}
+          generate_release_notes: true
+          files: |
+            release-apks/*.apk
