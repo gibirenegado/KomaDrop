@@ -1,7 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ImagePlus, Trash2, X } from 'lucide-react';
 import { DayOfWeek, MediaType, SeriesEntry, SeriesStatus } from '../types';
-import { DAY_NAMES_SHORT, sanitizeExternalUrl } from '../utils/scheduler';
+import {
+  compressCoverImageFile,
+  DAY_NAMES_SHORT,
+  sanitizeCoverImage,
+  sanitizeExternalUrl,
+} from '../utils/scheduler';
+import { CoverArtwork } from './CoverArtwork';
 
 interface SeriesModalProps {
   isOpen: boolean;
@@ -37,6 +43,9 @@ export function SeriesModal({
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isProcessingImage, setIsProcessingImage] = useState(false);
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -74,6 +83,22 @@ export function SeriesModal({
     }
   };
 
+  const handleCoverFile = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setIsProcessingImage(true);
+    try {
+      const compressedDataUrl = await compressCoverImageFile(file);
+      setCoverUrl(compressedDataUrl);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not process selected image.'
+      );
+    } finally {
+      setIsProcessingImage(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanTitle = title.trim();
@@ -88,9 +113,9 @@ export function SeriesModal({
       return;
     }
 
-    const cleanCover = coverUrl.trim() ? sanitizeExternalUrl(coverUrl) : undefined;
+    const cleanCover = coverUrl.trim() ? sanitizeCoverImage(coverUrl) : undefined;
     if (coverUrl.trim() && !cleanCover) {
-      setError('Cover image URL must start with http:// or https:// (or leave blank).');
+      setError('Uploaded cover image is invalid.');
       return;
     }
 
@@ -298,20 +323,83 @@ export function SeriesModal({
           </div>
 
           <div>
-            <label
-              htmlFor="series-cover"
-              className="mb-1.5 block text-xs font-medium text-slate-300"
+            <span className="mb-1.5 block text-xs font-medium text-slate-300">
+              Cover Image (optional)
+            </span>
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingOver(true);
+              }}
+              onDragLeave={() => setIsDraggingOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingOver(false);
+                void handleCoverFile(e.dataTransfer.files?.[0]);
+              }}
+              className={`flex items-center gap-3.5 rounded-2xl border p-3 transition-colors ${
+                isDraggingOver
+                  ? 'border-cyan-400/60 bg-cyan-500/10'
+                  : 'border-white/10 bg-white/5'
+              }`}
             >
-              Cover Image URL (optional)
-            </label>
-            <input
-              id="series-cover"
-              type="text"
-              value={coverUrl}
-              onChange={(e) => setCoverUrl(e.target.value)}
-              placeholder="Leave blank for automatic art gradient"
-              className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-slate-500 transition-colors focus:border-violet-400/60 focus:bg-white/10 focus:outline-none"
-            />
+              <div className="h-20 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                <CoverArtwork
+                  title={title || 'Cover Preview'}
+                  type={type}
+                  coverUrl={coverUrl || undefined}
+                  className="h-full w-full"
+                />
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-xs text-slate-300">
+                  {coverUrl
+                    ? 'Custom cover image selected.'
+                    : 'Upload a cover image from your device or leave blank for auto art.'}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isProcessingImage}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/15 disabled:opacity-60 whitespace-nowrap"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5 text-cyan-300" />
+                    <span>
+                      {isProcessingImage
+                        ? 'Processing...'
+                        : coverUrl
+                        ? 'Change Image'
+                        : 'Upload Image'}
+                    </span>
+                  </button>
+
+                  {coverUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setCoverUrl('')}
+                      className="inline-flex min-h-[38px] items-center rounded-xl px-3 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/15 whitespace-nowrap"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  aria-label="Upload series cover image"
+                  onChange={(e) => {
+                    void handleCoverFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </div>
+            </div>
           </div>
 
           <div>

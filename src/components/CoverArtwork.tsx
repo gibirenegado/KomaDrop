@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen, Film, Layers } from 'lucide-react';
 import { MediaType } from '../types';
 import { getTypeAccent } from '../utils/scheduler';
@@ -18,6 +18,10 @@ export function CoverArtwork({
 }: CoverArtworkProps) {
   const [hasError, setHasError] = useState(false);
   const accent = getTypeAccent(type);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [coverUrl]);
 
   const showImage = Boolean(coverUrl && !hasError);
 

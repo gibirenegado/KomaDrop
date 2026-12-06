@@ -32,6 +32,7 @@ import {
   getDropWindowKey,
   getTodayDropDate,
   getUnitLabel,
+  sanitizeCoverImage,
   sanitizeExternalUrl,
 } from './utils/scheduler';
 
@@ -493,7 +494,7 @@ export default function App() {
               ? raw.dropTime
               : '18:00',
           currentNumber: Number(raw.currentNumber) || 1,
-          coverUrl: raw.coverUrl ? sanitizeExternalUrl(raw.coverUrl) || undefined : undefined,
+          coverUrl: raw.coverUrl ? sanitizeCoverImage(raw.coverUrl) || undefined : undefined,
           status:
             raw.status === 'Watching' ||
             raw.status === 'Completed' ||

@@ -197,3 +197,63 @@ export function extractDomain(rawUrl: string): string {
     return 'Custom link';
   }
 }
+
+const SAFE_DATA_IMAGE_REGEX =
+  /^data:image\/(png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+
+export function sanitizeCoverImage(rawCover: string): string | null {
+  const trimmed = rawCover.trim();
+  if (!trimmed) return null;
+  if (SAFE_DATA_IMAGE_REGEX.test(trimmed)) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/src/assets/')) {
+    return trimmed;
+  }
+  return sanitizeExternalUrl(trimmed);
+}
+
+export function compressCoverImageFile(
+  file: File,
+  maxWidth = 360,
+  maxHeight = 480
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('Please select a valid image file.'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read selected image.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported or corrupted image file.'));
+      img.onload = () => {
+        const ratio = Math.min(
+          maxWidth / Math.max(1, img.width),
+          maxHeight / Math.max(1, img.height),
+          1
+        );
+        const targetW = Math.max(1, Math.round(img.width * ratio));
+        const targetH = Math.max(1, Math.round(img.height * ratio));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context unavailable.'));
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        resolve(canvas.toDataURL('image/jpeg', 0.84));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
