@@ -551,9 +551,11 @@ export default function App() {
           <div className="sticky top-8 flex flex-col justify-between rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-xl">
             <div>
               <div className="mb-6 flex items-center gap-3 px-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-cyan-500 font-heading text-lg font-extrabold text-white shadow-lg shadow-violet-500/25">
-                  K
-                </div>
+                <img
+                  src="/src/assets/images/komadrop_app_icon_1796565061521.jpg"
+                  alt="KomaDrop logo"
+                  className="h-10 w-10 rounded-2xl border border-white/15 object-cover shadow-lg shadow-violet-500/20"
+                />
                 <span className="font-heading text-xl font-extrabold tracking-tight text-white">
                   KomaDrop
                 </span>
@@ -624,9 +626,11 @@ export default function App() {
         {/* Mobile Top Brand Row (non-sticky so sticky height stays <= 15%) */}
         <header className="pt-safe flex items-center justify-between gap-4 lg:hidden">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 font-heading text-base font-extrabold text-white shadow-md shadow-violet-500/25">
-              K
-            </div>
+            <img
+              src="/src/assets/images/komadrop_app_icon_1796565061521.jpg"
+              alt="KomaDrop logo"
+              className="h-9 w-9 rounded-xl border border-white/15 object-cover shadow-md shadow-violet-500/20"
+            />
             <span className="font-heading text-lg font-extrabold tracking-tight text-white">
               KomaDrop
             </span>

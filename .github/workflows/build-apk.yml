@@ -46,17 +46,14 @@ jobs:
             npx cap add android
           fi
 
-      - name: Copy native Home Screen Widget template files
+      - name: Copy native Android app icons & Home Screen Widget files
         run: |
           mkdir -p android/app/src/main/java/com/komadrop/app
-          mkdir -p android/app/src/main/res/layout
-          mkdir -p android/app/src/main/res/xml
-          mkdir -p android/app/src/main/res/drawable
-
           cp android-widget-template/java/com/komadrop/app/KomaDropWidgetProvider.kt android/app/src/main/java/com/komadrop/app/
-          cp android-widget-template/res/layout/*.xml android/app/src/main/res/layout/
-          cp android-widget-template/res/xml/*.xml android/app/src/main/res/xml/
-          cp android-widget-template/res/drawable/*.xml android/app/src/main/res/drawable/
+
+          rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
+          rm -f android/app/src/main/res/drawable/ic_launcher_background.xml
+          cp -rf android-widget-template/res/* android/app/src/main/res/
 
       - name: Register widget receiver in AndroidManifest.xml
         run: node .github/scripts/patch-android-manifest.mjs
